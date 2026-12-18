@@ -1,0 +1,23 @@
+name: Verify public Morphe download
+on:
+  push:
+    paths: ['.github/workflows/verify-download.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test anonymous metadata and release download
+        run: |
+          set -euo pipefail
+          base=https://raw.githubusercontent.com/lord-seventh-vii/jeeboard-patches/dev/patches-bundle.json
+          curl --fail --location --retry 2 --max-time 60 "$base" -o manifest.json
+          python3 -m json.tool manifest.json
+          url=$(python3 -c 'import json; print(json.load(open("manifest.json"))["download_url"])')
+          curl --fail --location --retry 2 --max-time 180 "$url" -o patches.mpp
+          test -s patches.mpp
+          unzip -tq patches.mpp
+          unzip -p patches.mpp META-INF/MANIFEST.MF
+          echo "Anonymous download verified."
