@@ -1,0 +1,132 @@
+name: JeeBoard experimental Morphe release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check out pinned integrated GPL baseline
+        run: |
+          set -euo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/assc0d3r/GLYPHCHEMY.git
+          git -C upstream fetch --depth 1 origin f14e0fd39e34e9e45b135ff30704ea19893ae034
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = f14e0fd39e34e9e45b135ff30704ea19893ae034
+          test -f upstream/LICENSE
+      - name: Apply JeeBoard resource patch overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp -R overlay/src/main/kotlin/. upstream/src/main/kotlin/
+          python3 scripts/privacy_defaults.py upstream/src/main/kotlin
+          # Upstream compiles app before dev; the gallery dependency lives in dev.
+          mv upstream/src/main/kotlin/app/morphe/patches/gboard/JeeBoardThemeStorePatch.kt upstream/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/JeeBoardThemeStorePatch.kt
+          mkdir -p upstream/src/main/resources/jeeboard-theme-assets work/theme-release
+          gh release download themes-v1 --repo lord-seventh-vii/jeeboard-themes --dir work/theme-release --pattern '*.zip' --pattern experimental-catalog.json
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil
+          root=pathlib.Path('work/theme-release')
+          catalog=json.loads((root/'experimental-catalog.json').read_text())
+          assert catalog['schemaVersion']==1 and len(catalog['packs'])==10
+          assert sum(len(p['themes']) for p in catalog['packs'])==500
+          for p in catalog['packs']:
+              filename=p['fileName']
+              assert pathlib.Path(filename).name==filename
+              blob=(root/filename).read_bytes()
+              assert len(blob)==p['bytes'] and hashlib.sha256(blob).hexdigest()==p['sha256']
+          shutil.copy(root/'experimental-catalog.json','upstream/src/main/resources/jeeboard-theme-assets/catalog.json')
+          PY
+      - name: Set JeeBoard preview identity
+        run: |
+          set -euo pipefail
+          sed -i 's/^version=.*/version=0.1.0-dev.1/' upstream/gradle.properties
+          sed -i 's/^Name: Glyphchemy$/Name: JeeBoard/;s|^Source: https://github.com/assc0d3r/GLYPHCHEMY$|Source: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Website: https://github.com/assc0d3r/GLYPHCHEMY$|Website: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Contact: https://github.com/assc0d3r/GLYPHCHEMY/issues$|Contact: https://github.com/lord-seventh-vii/jeeboard-patches/issues|' upstream/build.sh
+          grep -F 'Name: JeeBoard' upstream/build.sh
+      - name: Compile upstream integrated Morphe bundle
+        run: |
+          set -euo pipefail
+          cd upstream
+          bash build.sh
+      - name: Validate and stage experimental candidate
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          version=$(sed -n 's/^version=//p' upstream/gradle.properties)
+          test "$version" = 0.1.0-dev.1
+          mpp="upstream/dist/patches-$version.mpp"
+          test -s "$mpp"
+          unzip -t "$mpp"
+          java -jar upstream/libs/morphe-cli.jar list-patches --patches "$mpp" --with-packages --with-versions --with-options --out candidate/patch-inventory.txt
+          cp "$mpp" "candidate/patches-$version.mpp"
+          cp upstream/LICENSE candidate/
+          find upstream -maxdepth 1 -iname '*notice*' -type f -exec cp {} candidate/ \;
+          grep -F 'JeeBoard - Privacy defaults' candidate/patch-inventory.txt
+          grep -F 'JeeBoard - Theme Store (experimental)' candidate/patch-inventory.txt
+          grep -F 'JeeBoard - Offline mode' candidate/patch-inventory.txt
+          unzip -p "$mpp" jeeboard-theme-assets/catalog.json > candidate/theme-catalog.json
+          cp upstream/patches-list.json candidate/upstream-patches-list.json
+          cp SOURCE.md candidate/
+          cp /usr/share/common-licenses/GPL-3 candidate/GPL-3.0.txt
+          printf '%s\n' "$GITHUB_SHA" > candidate/jeeboard-source-revision.txt
+          printf '%s\n' 'Experimental pre-release only. No APK or runtime testing. Theme Store uses an embedded checksum-pinned catalog; automatic catalog refresh and device tests not implemented.' > candidate/STATUS.txt
+          (cd candidate && sha256sum *.mpp > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jeeboard-experimental-bundle
+          path: candidate/
+          retention-days: 14
+  publish:
+    needs: compile
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jeeboard-experimental-bundle
+          path: candidate
+      - name: Publish prerelease and dev-only metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=0.1.0-dev.1
+          tag=v"$version"
+          (cd candidate && sha256sum -c SHA256SUMS)
+          test -s "candidate/patches-$version.mpp"
+          test "$(cat candidate/jeeboard-source-revision.txt)" = "$GITHUB_SHA"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace published binary."
+            exit 1
+          fi
+          gh release create "$tag" candidate/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "JeeBoard $version (experimental)" --prerelease --notes "Compiled from pinned GLYPHCHEMY and JeeBoard sources. Gboard 18.8.3 ARM64. Privacy controls are partial; no device or actual APK testing. Theme Store optional, 500 static candidate themes, catalog pinned per bundle. Some upstream patches can conflict; do not enable all. No APK is distributed."
+          python3 - <<'PY'
+          import json, datetime
+          v="0.1.0-dev.1"
+          root="https://github.com/lord-seventh-vii/jeeboard-patches/releases/download/v"+v+"/"
+          obj={"version":v,"created_at":datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00","Z"),"description":"Experimental JeeBoard preview. No device testing; privacy is partial. Optional 500-theme gallery.","download_url":root+"patches-"+v+".mpp","signature_download_url":""}
+          open("patches-bundle.json","w").write(json.dumps(obj,indent=2)+"\n")
+          PY
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/dev -f sha="$GITHUB_SHA"
+          fi
+          old=$(gh api "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json?ref=dev" --jq .sha 2>/dev/null || true)
+          args=()
+          if [ -n "$old" ]; then args+=(-f "sha=$old"); fi
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json" -f branch=dev -f message="Publish JeeBoard experimental Morphe metadata" -f content="$(base64 -w0 patches-bundle.json)" "${args[@]}"
