@@ -1,4 +1,4 @@
-name: JeeBoard experimental Morphe release
+name: Lord Seventh experimental Morphe release
 on:
   push:
     branches: [main]
@@ -50,14 +50,25 @@ jobs:
               assert pathlib.Path(filename).name==filename
               blob=(root/filename).read_bytes()
               assert len(blob)==p['bytes'] and hashlib.sha256(blob).hexdigest()==p['sha256']
-          shutil.copy(root/'experimental-catalog.json','upstream/src/main/resources/jeeboard-theme-assets/catalog.json')
+          for p in catalog['packs']:
+              p['name']=p['name'].replace('JeeBoard','Lord Seventh')
+              if p.get('author')=='JeeBoard': p['author']='Lord Seventh'
+          pathlib.Path('upstream/src/main/resources/jeeboard-theme-assets/catalog.json').write_text(json.dumps(catalog,indent=2)+"\n")
           PY
-      - name: Set JeeBoard preview identity
+      - name: Set Lord Seventh preview identity
         run: |
           set -euo pipefail
-          sed -i 's/^version=.*/version=0.1.0-dev.1/' upstream/gradle.properties
-          sed -i 's/^Name: Glyphchemy$/Name: JeeBoard/;s|^Source: https://github.com/assc0d3r/GLYPHCHEMY$|Source: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Website: https://github.com/assc0d3r/GLYPHCHEMY$|Website: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Contact: https://github.com/assc0d3r/GLYPHCHEMY/issues$|Contact: https://github.com/lord-seventh-vii/jeeboard-patches/issues|' upstream/build.sh
-          grep -F 'Name: JeeBoard' upstream/build.sh
+          sed -i 's/^version=.*/version=0.1.0-dev.2/' upstream/gradle.properties
+          sed -i 's/^Name: Glyphchemy$/Name: Lord Seventh/;s|^Source: https://github.com/assc0d3r/GLYPHCHEMY$|Source: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Website: https://github.com/assc0d3r/GLYPHCHEMY$|Website: https://github.com/lord-seventh-vii/jeeboard-patches|;s|^Contact: https://github.com/assc0d3r/GLYPHCHEMY/issues$|Contact: https://github.com/lord-seventh-vii/jeeboard-patches/issues|' upstream/build.sh
+          grep -F 'Name: Lord Seventh' upstream/build.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('upstream/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/CustomBrandingPatch.kt')
+          s=p.read_text()
+          old='key = "customName", title = "App name",'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+' default = "Lord Seventh",'))
+          PY
       - name: Compile upstream integrated Morphe bundle
         run: |
           set -euo pipefail
@@ -68,7 +79,7 @@ jobs:
           set -euo pipefail
           mkdir -p candidate
           version=$(sed -n 's/^version=//p' upstream/gradle.properties)
-          test "$version" = 0.1.0-dev.1
+          test "$version" = 0.1.0-dev.2
           mpp="upstream/dist/patches-$version.mpp"
           test -s "$mpp"
           unzip -t "$mpp"
@@ -76,9 +87,10 @@ jobs:
           cp "$mpp" "candidate/patches-$version.mpp"
           cp upstream/LICENSE candidate/
           find upstream -maxdepth 1 -iname '*notice*' -type f -exec cp {} candidate/ \;
-          grep -F 'JeeBoard - Privacy defaults' candidate/patch-inventory.txt
-          grep -F 'JeeBoard - Theme Store (experimental)' candidate/patch-inventory.txt
-          grep -F 'JeeBoard - Offline mode' candidate/patch-inventory.txt
+          unzip -p "$mpp" META-INF/MANIFEST.MF | grep -F "Name: Lord Seventh"
+          grep -F 'Lord Seventh - Privacy defaults' candidate/patch-inventory.txt
+          grep -F 'Lord Seventh - Theme Store (experimental)' candidate/patch-inventory.txt
+          grep -F 'Lord Seventh - Offline mode' candidate/patch-inventory.txt
           unzip -p "$mpp" jeeboard-theme-assets/catalog.json > candidate/theme-catalog.json
           cp upstream/patches-list.json candidate/upstream-patches-list.json
           cp SOURCE.md candidate/
@@ -106,7 +118,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=0.1.0-dev.1
+          version=0.1.0-dev.2
           tag=v"$version"
           (cd candidate && sha256sum -c SHA256SUMS)
           test -s "candidate/patches-$version.mpp"
@@ -115,12 +127,14 @@ jobs:
             echo "Release already exists; refusing to replace published binary."
             exit 1
           fi
-          gh release create "$tag" candidate/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "JeeBoard $version (experimental)" --prerelease --notes "Compiled from pinned GLYPHCHEMY and JeeBoard sources. Gboard 18.8.3 ARM64. Privacy controls are partial; no device or actual APK testing. Theme Store optional, 500 static candidate themes, catalog pinned per bundle. Some upstream patches can conflict; do not enable all. No APK is distributed."
+          gh release create "$tag" candidate/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lord Seventh $version (experimental)" --prerelease --notes "Compiled from pinned GLYPHCHEMY and JeeBoard sources. Gboard 18.8.3 ARM64. Privacy controls are partial; no device or actual APK testing. Theme Store optional, 500 static candidate themes, catalog pinned per bundle. Some upstream patches can conflict; do not enable all. No APK is distributed."
+          curl --fail --location --retry 2 --max-time 180 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/patches-$version.mpp" -o verified.mpp
+          cmp "candidate/patches-$version.mpp" verified.mpp
           python3 - <<'PY'
           import json, datetime
-          v="0.1.0-dev.1"
+          v="0.1.0-dev.2"
           root="https://github.com/lord-seventh-vii/jeeboard-patches/releases/download/v"+v+"/"
-          obj={"version":v,"created_at":datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00","Z"),"description":"Experimental JeeBoard preview. No device testing; privacy is partial. Optional 500-theme gallery.","download_url":root+"patches-"+v+".mpp","signature_download_url":""}
+          obj={"version":v,"created_at":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),"description":"Experimental Lord Seventh preview. No device testing; privacy is partial. Optional 500-theme gallery.","download_url":root+"patches-"+v+".mpp","signature_download_url":""}
           open("patches-bundle.json","w").write(json.dumps(obj,indent=2)+"\n")
           PY
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" >/dev/null 2>&1; then
@@ -129,4 +143,4 @@ jobs:
           old=$(gh api "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json?ref=dev" --jq .sha 2>/dev/null || true)
           args=()
           if [ -n "$old" ]; then args+=(-f "sha=$old"); fi
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json" -f branch=dev -f message="Publish JeeBoard experimental Morphe metadata" -f content="$(base64 -w0 patches-bundle.json)" "${args[@]}"
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json" -f branch=dev -f message="Publish Lord Seventh experimental Morphe metadata" -f content="$(base64 -w0 patches-bundle.json)" "${args[@]}"
