@@ -8,12 +8,12 @@ import com.google.gson.JsonParser
 import dev.jason.gboardpatches.patches.gboard.gboardCustomThemePatch
 
 /**
- * Adds the checksum-pinned JeeBoard packs to the upstream Custom Theme gallery.
+ * Adds the checksum-pinned Lord Seventh packs to the upstream Custom Theme gallery.
  * Uses its existing on-demand downloader, cache and native importer.
  * Catalog refresh needs a new patch bundle; no runtime network hooks are added.
  */
 val jeeBoardThemeStorePatch = resourcePatch(
-    name = "JeeBoard - Theme Store (experimental)",
+    name = "Lord Seventh - Theme Store (experimental)",
     description = "Adds 500 original static palette variants in ten downloadable packs to Custom Theme. Uses the existing verified downloader. Import/rendering not device-tested.",
     default = false,
 ) {
@@ -26,7 +26,7 @@ val jeeBoardThemeStorePatch = resourcePatch(
         val original = JsonParser.parseString(target.readText()).asJsonObject
         val loader = object {}.javaClass.classLoader
         val incoming = loader.getResourceAsStream("jeeboard-theme-assets/catalog.json")?.bufferedReader()?.use { JsonParser.parseReader(it).asJsonObject }
-            ?: error("JeeBoard theme catalog missing")
+            ?: error("Lord Seventh theme catalog missing")
         check(original.get("schemaVersion").asInt == 1 && incoming.get("schemaVersion").asInt == 1)
         val packs = incoming.getAsJsonArray("packs")
         check(packs.size() == 10 && packs.sumOf { it.asJsonObject.getAsJsonArray("themes").size() } == 500)
