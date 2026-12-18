@@ -13,7 +13,7 @@ import org.w3c.dom.Element
  * This is not a complete telemetry firewall.
  */
 val jeeBoardPrivacyDefaultsPatch = resourcePatch(
-    name = "JeeBoard - Privacy defaults",
+    name = "Lord Seventh - Privacy defaults",
     description = "Opt out of Cronet telemetry and disable known metrics and federated training components. Keeps internet access for requested online features. Does not guarantee all telemetry is blocked.",
     default = true,
 ) {
@@ -21,7 +21,7 @@ val jeeBoardPrivacyDefaultsPatch = resourcePatch(
 
     execute {
         val file = get("AndroidManifest.xml")
-        check(file.exists()) { "JeeBoard privacy: AndroidManifest.xml not found" }
+        check(file.exists()) { "Lord Seventh privacy: AndroidManifest.xml not found" }
         val ns = "http://schemas.android.com/apk/res/android"
         val disabled = setOf(
             "com.google.android.libraries.inputmethod.featuresplit.metrics.FeatureSplitMultiprocessMetricsService",
@@ -42,7 +42,7 @@ val jeeBoardPrivacyDefaultsPatch = resourcePatch(
         var changed = 0
         document(file.absolutePath).use { doc ->
             val application = doc.getElementsByTagName("application").item(0) as? Element
-                ?: error("JeeBoard privacy: missing application")
+                ?: error("Lord Seventh privacy: missing application")
             application.setApplicationMetaData("android.net.http.EnableTelemetry", "false")
             for (tag in listOf("service", "receiver")) {
                 val nodes = application.getElementsByTagName(tag)
@@ -66,6 +66,6 @@ val jeeBoardPrivacyDefaultsPatch = resourcePatch(
                 }
             }
         }
-        println("[JeeBoard privacy] Cronet opt-out applied; affected metrics/training declarations: $changed. Internet permission retained.")
+        println("[Lord Seventh privacy] Cronet opt-out applied; affected metrics/training declarations: $changed. Internet permission retained.")
     }
 }
