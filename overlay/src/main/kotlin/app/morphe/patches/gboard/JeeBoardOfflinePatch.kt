@@ -11,7 +11,7 @@ import org.w3c.dom.Element
  * This is not an OS firewall and cannot prevent other apps' network activity.
  */
 val jeeBoardOfflinePatch = resourcePatch(
-    name = "JeeBoard - Offline mode",
+    name = "Lord Seventh - Offline mode",
     description = "Removes INTERNET permission. Disables online theme downloads, cloud AI, GIF search and other network features. Downloaded themes remain local.",
     default = false,
 ) {
@@ -20,7 +20,7 @@ val jeeBoardOfflinePatch = resourcePatch(
     finalize {
         val ns = "http://schemas.android.com/apk/res/android"
         val file = get("AndroidManifest.xml")
-        check(file.exists()) { "JeeBoard offline: manifest missing" }
+        check(file.exists()) { "Lord Seventh offline: manifest missing" }
         document(file.absolutePath).use { doc ->
             for (tag in listOf("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")) {
                 val nodes = doc.getElementsByTagName(tag)
