@@ -1,24 +1,27 @@
 # JeeBoard Patches
 
-A planned independent Morphe patch source for Gboard. Not affiliated with Google or Morphe.
+Experimental independent Morphe patch source for Gboard. Not affiliated with Google or Morphe.
 
-**Release status: no installable JeeBoard bundle yet.** The repository is reserved for reviewed patch source, required licenses and generated Morphe release metadata. Do not add this source to Manager until a real release exists.
+**No stable release is available.** The GitHub Actions preview workflow compiles a pinned upstream baseline plus JeeBoard overlays and only publishes a prerelease if compilation and structural checks pass. Device testing and full network/privacy verification remain outstanding.
 
-## Target
-- Package: `com.google.android.inputmethod.latin`
-- Version: `18.8.3.1022711984-release-arm64-v8a`
-- Architecture: ARM64
+Target: `com.google.android.inputmethod.latin`, `18.8.3.1022711984-release-arm64-v8a` (ARM64).
 
-## Planned installation
-After the first validated release, open Morphe Manager > Sources > + > Remote and enter:
-`https://github.com/lord-seventh-vii/jeeboard-patches`
+## Experimental installation
 
-The release will use Morphe's official template and generated metadata. Never publish an APK here.
+After a successful preview release and metadata publication, open Morphe Manager > Sources > + > Remote. The experimental branch's direct metadata address is:
 
-## Related projects
-- [JeeBoard theme designs](https://github.com/lord-seventh-vii/jeeboard-themes) — original palettes and concept previews; native ZIPs pending.
-- [Morphe patch template](https://github.com/MorpheApp/morphe-patches-template)
-- [Morphe Manager source instructions](https://github.com/MorpheApp/morphe-manager/blob/main/docs/patch-sources.md)
-- [GLYPHCHEMY](https://github.com/assc0d3r/GLYPHCHEMY) and [Gboard Patches](https://github.com/jasonwu1994/Gboard-patches) — independent GPL-3.0 upstream projects, not JeeBoard releases.
+`https://raw.githubusercontent.com/lord-seventh-vii/jeeboard-patches/dev/patches-bundle.json`
 
-Any incorporated upstream code will retain its license, attribution and corresponding source. Patch compatibility, conflicts, theme imports and security-sensitive behavior must be reviewed before release. No claim is made that all upstream patches work together.
+The regular repository URL is reserved for a stable feed. Do not add both or combine independent Gboard patch sources. Enable expert mode to select optional patches; do not blindly enable every patch. Keep a working fallback keyboard.
+
+- **JeeBoard - Privacy defaults**: default-on targeted manifest opt-outs and disabled known metrics/training components. Internet remains available; not a complete telemetry firewall. Online AI/translation may send requested content to their providers.
+- **JeeBoard - Offline mode**: optional removal of the app's INTERNET permission. Do not select it if you want the online theme gallery.
+- **JeeBoard - Theme Store (experimental)**: optional resource overlay adding 500 original static palette variants in ten packs to the upstream Custom Theme gallery. Enable Custom Theme within Gboard's patch settings as needed. Packs download on demand and are checksum-pinned; actual import/rendering is untested. Catalog changes require a new patch bundle and repatching; live catalog refresh is not implemented.
+
+Some sensitive or feature-breaking upstream patches are made opt-in at patch-selection time. Their runtime behavior and mutual compatibility have not been comprehensively audited.
+
+## Source and licenses
+
+See [SOURCE.md](SOURCE.md) and the [pinned upstream source](https://github.com/assc0d3r/GLYPHCHEMY/tree/f14e0fd39e34e9e45b135ff30704ea19893ae034) for build inputs and attribution. The JeeBoard overlays are GPL-3.0-only. No original or modified APK is distributed.
+
+Theme packs: https://github.com/lord-seventh-vii/jeeboard-themes/releases
