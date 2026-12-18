@@ -34,6 +34,10 @@ for file in root.rglob("*.kt"):
         # Only exact named patch declarations with a nearby explicit default.
         pattern=r'(^[ \t]*name\s*=\s*"'+re.escape(name)+r'"\s*,(?:(?!\n[ \t]*(?:val |name\s*=|\)\s*\{)).){0,1800}?\bdefault\s*=\s*)(true|false)\b'
         updated,n=re.subn(pattern,lambda m:m.group(1)+"false",updated,flags=re.MULTILINE|re.DOTALL)
+        if n==0 and name in {"Rambler app context","Rambler cursor-aware editing"}:
+            # These two upstream declarations use the implicit patch default.
+            marker=r'(^[ \t]*name\s*=\s*"'+re.escape(name)+r'"\s*,)'
+            updated,n=re.subn(marker,lambda m:m.group(1)+"\n    default = false,",updated,flags=re.MULTILINE)
         found[name]+=n
     if updated!=source:
         file.write_text(updated)
